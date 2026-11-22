@@ -1,0 +1,13 @@
+# Built APKs (served from the admin Settings upload, too big for git)
+*.apk
+!mobile/test/fixtures/*.apk
+
+# Local secrets and databases
+.env
+*.sqlite
+*.sqlite-journal
+
+# Uploaded files and runtime storage
+backend/storage/app/private/
+backend/storage/app/public/*
+!backend/storage/app/public/.gitignore
