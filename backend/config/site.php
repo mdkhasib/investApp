@@ -16,8 +16,11 @@ return [
         'facebook_url' => '',
         // Empty = detect automatically from the address visitors use to open this website.
         'api_base_url' => '',
-        'app_version' => '1.0.0',
-        'release_notes' => 'First public release.',
+        'app_version' => '1.1.0',
+        'release_notes' => 'News and offers from business owners, owner accounts, phone confirmation with a one-time code.',
+        // OTP delivery. A gateway URL looks like https://sms.example.com/send?key=SECRET&to={phone}&text={message}
+        'sms_gateway_url' => '',
+        'otp_show_code' => '0',
     ],
 
     /** The downloadable builds: key => [label, file in storage/app/apk, who it is for]. */

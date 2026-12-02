@@ -34,6 +34,11 @@ class Business extends Model
         return $this->hasMany(Review::class)->where('status', 'approved');
     }
 
+    public function posts()
+    {
+        return $this->hasMany(BusinessPost::class);
+    }
+
     public function investments()
     {
         return $this->hasMany(Investment::class);

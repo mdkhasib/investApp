@@ -21,8 +21,10 @@ class InvestmentFlowTest extends TestCase
 
     public function test_register_login_and_me(): void
     {
+        config(['app.debug' => true]); // lets the response carry the code, as it does while testing
         $r = $this->postJson('/api/v1/auth/register', ['name' => 'Rahim Uddin', 'phone' => '+8801712345678', 'password' => 'secret12']);
-        $r->assertCreated()->assertJsonPath('user.phone', '01712345678');
+        $r->assertCreated()->assertJsonPath('needs_verification', true)->assertJsonPath('phone', '01712345678')->assertJsonMissingPath('token');
+        $this->postJson('/api/v1/auth/otp/verify', ['phone' => '01712345678', 'code' => $r->json('dev_code')])->assertOk()->assertJsonPath('user.phone', '01712345678');
         $this->postJson('/api/v1/auth/login', ['phone' => '01712345678', 'password' => 'wrong'])->assertUnprocessable();
         $token = $this->postJson('/api/v1/auth/login', ['phone' => '01712345678', 'password' => 'secret12'])->json('token');
         $this->withToken($token)->getJson('/api/v1/me')->assertOk()->assertJsonPath('user.name', 'Rahim Uddin');

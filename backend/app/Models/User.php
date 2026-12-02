@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'phone', 'email', 'password', 'role', 'locale', 'fcm_token'])]
+#[Fillable(['name', 'phone', 'email', 'password', 'role', 'locale', 'fcm_token', 'phone_verified_at'])]
 #[Hidden(['password', 'remember_token', 'fcm_token'])]
 class User extends Authenticatable
 {
@@ -18,8 +18,14 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function hasVerifiedPhone(): bool
+    {
+        return $this->phone_verified_at !== null;
     }
 
     public function isStaff(): bool

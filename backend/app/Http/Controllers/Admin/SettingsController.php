@@ -45,6 +45,8 @@ class SettingsController extends Controller
             'api_base_url' => ['nullable', 'url', 'max:200'],
             'app_version' => ['required', 'string', 'max:20'],
             'release_notes' => ['nullable', 'string', 'max:500'],
+            'sms_gateway_url' => ['nullable', 'string', 'max:400', 'regex:/^https?:\/\//'],
+            'otp_show_code' => ['nullable', 'in:0,1'],
             'apk_arm64' => ['nullable', 'file', 'max:204800'],
             'apk_v7a' => ['nullable', 'file', 'max:204800'],
         ]);

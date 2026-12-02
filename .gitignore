@@ -11,3 +11,7 @@
 backend/storage/app/private/
 backend/storage/app/public/*
 !backend/storage/app/public/.gitignore
+
+# Deployment packages (they contain the production .env and database)
+*.zip
+htaccess-for-site-root.txt

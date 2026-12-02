@@ -4,8 +4,11 @@ namespace App\Services;
 
 use App\Models\AppNotification;
 use App\Models\AuditLog;
+use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Stores an in-app notification and hands it to the push / SMS gateways.
@@ -57,9 +60,32 @@ class Notifier
         Log::channel('single')->info('[push] '.$title, ['token' => substr($token, 0, 8).'…', 'body' => $body, 'data' => $data]);
     }
 
+    /**
+     * Sends a text message through the gateway address saved in Admin > Settings. With no gateway the message
+     * is only written to the log.
+     */
     public function sendSms(string $phone, string $text): void
     {
         Log::channel('single')->info('[sms] to '.$phone.': '.$text);
+        $url = Setting::get('sms_gateway_url');
+        if (! $url) {
+            return;
+        }
+        $url = str_replace(['{phone}', '{message}'], [rawurlencode($phone), rawurlencode($text)], $url);
+        try {
+            Http::timeout(8)->get($url);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    public function sendMail(string $email, string $subject, string $text): void
+    {
+        try {
+            Mail::raw($text, fn ($m) => $m->to($email)->subject($subject));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

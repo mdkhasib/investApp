@@ -34,6 +34,16 @@
   </div>
 
   <div class="card">
+    <b>Sign-in codes (OTP)</b>
+    <p class="mut">Every account must confirm its phone number with a 6-digit code at sign-up, and when resetting a password. Codes are sent as a text message through your SMS provider, and by email if the person gave one.</p>
+    <label>SMS gateway address</label>
+    <input name="sms_gateway_url" value="{{ old('sms_gateway_url', $values['sms_gateway_url']) }}" placeholder="https://sms.example.com/send?key=SECRET&to={phone}&text={message}">
+    <p class="mut" style="margin:8px 0 0">Use <code>{phone}</code> and <code>{message}</code> where the number and text go. We call this address with GET. Leave empty until you have an SMS provider.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="hidden" name="otp_show_code" value="0"><input type="checkbox" name="otp_show_code" value="1" style="width:auto" @checked(old('otp_show_code', $values['otp_show_code']) === '1')> Show the code on the phone screen (testing only)</label>
+    <p class="mut" style="margin:6px 0 0">Without an SMS gateway nobody receives a code. Turn this on only while testing, and <b>turn it off before real customers sign up</b>, because anyone could then verify any number. You can also confirm a phone by hand under Users.</p>
+  </div>
+
+  <div class="card">
     <b>Android app files</b>
     <div class="row">
       <div><label>Version shown on the website</label><input name="app_version" value="{{ old('app_version', $values['app_version']) }}" required></div>

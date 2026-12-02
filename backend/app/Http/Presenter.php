@@ -3,6 +3,8 @@
 namespace App\Http;
 
 use App\Models\Business;
+use App\Models\BusinessPost;
+use App\Models\BusinessPostComment;
 use App\Models\Document;
 use App\Models\Investment;
 use App\Models\PaymentSchedule;
@@ -21,7 +23,47 @@ final class Presenter
      */
     public static function user(User $u): array
     {
-        return ['id' => $u->id, 'name' => $u->name, 'phone' => $u->phone, 'email' => $u->email, 'role' => $u->role, 'locale' => $u->locale];
+        return ['id' => $u->id, 'name' => $u->name, 'phone' => $u->phone, 'email' => $u->email, 'role' => $u->role, 'locale' => $u->locale, 'phone_verified' => $u->hasVerifiedPhone()];
+    }
+
+    /**
+     * A news / offer post. `can_manage` tells the app whether to show edit and delete.
+     *
+     * @return array<string, mixed>
+     */
+    public static function post(BusinessPost $p, ?User $viewer = null): array
+    {
+        $b = $p->business;
+
+        return [
+            'id' => $p->id,
+            'kind' => $p->kind,
+            'title' => $p->title,
+            'body' => $p->body,
+            'offer_ends_on' => $p->offer_ends_on?->toDateString(),
+            'offer_active' => $p->kind === 'offer' ? ! $p->isExpiredOffer() : null,
+            'status' => $p->status,
+            'created_at' => $p->created_at->toIso8601String(),
+            'comment_count' => (int) ($p->comments_count ?? $p->comments()->count()),
+            'business' => ['id' => $b->id, 'name' => $b->name, 'category' => $b->category, 'area' => $b->area, 'risk_level' => $b->effectiveRiskLevel(), 'is_verified' => $b->is_verified],
+            'can_manage' => $viewer && ($viewer->isStaff() || ($b->claimed_by === $viewer->id && $b->claim_status === 'approved')),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function comment(BusinessPostComment $c, User $viewer, BusinessPost $post): array
+    {
+        $ownerId = $post->business->claimed_by;
+
+        return [
+            'id' => $c->id,
+            'body' => $c->body,
+            'created_at' => $c->created_at->toIso8601String(),
+            'user' => ['id' => $c->user->id, 'name' => $c->user->name, 'is_business_owner' => $c->user->id === $ownerId],
+            'can_delete' => $c->user_id === $viewer->id || $viewer->isStaff() || $ownerId === $viewer->id,
+        ];
     }
 
     /**

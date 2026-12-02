@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../core/fmt.dart';
 import '../core/l10n.dart';
+import '../core/state.dart';
 import '../core/widgets.dart';
 import 'businesses.dart';
+import 'feed.dart';
 import 'groups.dart';
 import 'investments.dart';
 import 'more.dart';
+import 'owner.dart';
 import 'reports.dart';
 
 class Shell extends StatefulWidget {
@@ -21,19 +26,29 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const DashboardScreen(), const InvestmentsScreen(), const BusinessSearchScreen(), const ReportsScreen(), const ProfileScreen()];
+    final owner = context.watch<AppState>().isOwnerAccount;
+    // Business owners get their own home; investors keep the portfolio tabs.
+    final tabs = owner
+        ? <(Widget, IconData, IconData, String)>[
+            (const OwnerHomeScreen(), Icons.storefront_outlined, Icons.storefront, 'owner_tab'),
+            (const FeedScreen(), Icons.campaign_outlined, Icons.campaign, 'feed_tab'),
+            (const BusinessSearchScreen(), Icons.search, Icons.search, 'businesses'),
+            (const ProfileScreen(), Icons.person_outline, Icons.person, 'profile'),
+          ]
+        : <(Widget, IconData, IconData, String)>[
+            (const DashboardScreen(), Icons.home_outlined, Icons.home, 'home'),
+            (const InvestmentsScreen(), Icons.trending_up, Icons.trending_up, 'investments'),
+            (const FeedScreen(), Icons.campaign_outlined, Icons.campaign, 'feed_tab'),
+            (const BusinessSearchScreen(), Icons.storefront_outlined, Icons.storefront, 'businesses'),
+            (const ProfileScreen(), Icons.person_outline, Icons.person, 'profile'),
+          ];
+    if (_i >= tabs.length) _i = 0;
     return Scaffold(
-      body: IndexedStack(index: _i, children: pages),
+      body: IndexedStack(index: _i, children: [for (final t in tabs) t.$1]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _i,
         onDestinationSelected: (v) => setState(() => _i = v),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: context.tr('home')),
-          NavigationDestination(icon: const Icon(Icons.trending_up), label: context.tr('investments')),
-          NavigationDestination(icon: const Icon(Icons.storefront_outlined), selectedIcon: const Icon(Icons.storefront), label: context.tr('businesses')),
-          NavigationDestination(icon: const Icon(Icons.insert_chart_outlined), selectedIcon: const Icon(Icons.insert_chart), label: context.tr('reports')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.tr('profile')),
-        ],
+        destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), selectedIcon: Icon(t.$3), label: context.tr(t.$4))],
       ),
     );
   }
@@ -46,6 +61,7 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('app_name')), actions: [
+        IconButton(tooltip: context.tr('reports'), icon: const Icon(Icons.insert_chart_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()))),
         IconButton(icon: const Icon(Icons.notifications_none), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
       ]),
       body: Loader(

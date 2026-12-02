@@ -146,7 +146,19 @@ void main() {
     await enter(t, 'Phone number', phone);
     await enter(t, 'Password', 'secret12');
     await tapButton(t, 'Create account', ms: 3500);
-    expect(s.signedIn, true, reason: 'register should sign in');
+    expect(s.signedIn, false, reason: 'the phone number must be confirmed with a code first');
+    await sees(t, 'Confirm your phone');
+    await t.enterText(find.widgetWithText(TextField, '6-digit code'), '12345');
+    await tapButton(t, 'Confirm'); // five digits only
+    expect(s.signedIn, false);
+    await t.enterText(find.widgetWithText(TextField, '6-digit code'), '000000');
+    await tapButton(t, 'Confirm', ms: 1800);
+    expect(s.signedIn, false, reason: 'a wrong code must not sign in');
+    await sees(t, 'not correct');
+    await sees(t, 'Testing mode'); // the local server shows the code on screen
+    await tapText(t, 'Fill it in');
+    await tapButton(t, 'Confirm', ms: 3500);
+    expect(s.signedIn, true, reason: 'the right code signs in');
     await sees(t, 'Total invested');
     await tapNav(t, 'Profile');
     await sees(t, 'Test Person');
@@ -242,7 +254,10 @@ void main() {
     await sees(t, '20.00%');
     await tapText(t, 'Members & shares');
     await tapText(t, 'I sent my contribution');
-    await settle(t, ms: 2000);
+    await waitFor(t, find.text('I sent my contribution'), seconds: 1); // let the request start
+    for (var i = 0; i < 60 && find.text('I sent my contribution').evaluate().isNotEmpty; i++) {
+      await settle(t, ms: 150); // the single-threaded dev server can take a few seconds
+    }
     expect(find.text('I sent my contribution'), findsNothing);
     await tapText(t, 'Ledger');
     await sees(t, 'Profit');
@@ -252,7 +267,7 @@ void main() {
     await tapIcon(t, Icons.send);
     await sees(t, 'Looks right to me');
     await tapText(t, 'Confirm payout received');
-    await tapText(t, 'Chat');
+    await tapText(t, 'Chat', ms: 2400); // the tab slide needs a little more time than other taps
     await t.enterText(find.widgetWithText(TextField, 'Chat').last, 'Hello group');
     await tapIcon(t, Icons.send, ms: 1500);
     await sees(t, 'Hello group');
@@ -351,6 +366,7 @@ void main() {
     await tapButton(t, 'Submit', ms: 2000);
     final mine = await t.runAsync(() => s.api.get('/my/reviews'));
     expect((mine['data'] as List).length, 4); // 3 seeded + the new one
+    await settle(t, ms: 2500); // let the screen's last request finish before the test ends
   });
 
   testWidgets('reports: filters, export menu', (t) async {
@@ -395,9 +411,13 @@ void main() {
 
     await tapNav(t, 'Businesses');
     await sees(t, 'Shop A');
-    await tapNav(t, 'Reports');
-    await sees(t, 'Total invested');
+    await tapNav(t, 'News');
+    await sees(t, 'News and offers');
     await tapNav(t, 'Profile');
+    await tapText(t, 'Reports');
+    await sees(t, 'Total invested');
+    await t.pageBack();
+    await settle(t);
     await tapText(t, 'বাংলা');
     await sees(t, 'ভাষা');
     await tapText(t, 'EN');
@@ -410,5 +430,144 @@ void main() {
     await tapText(t, 'Group invitations');
     await t.pageBack();
     await settle(t);
+  });
+
+  // The PHP the harness shells out to for steps that normally happen in the admin web panel.
+  Future<void> artisan(WidgetTester t, String code) async {
+    final r = await t.runAsync(() => Process.run(r'C:\laragon\bin\php\php-8.3.33-Win32-vs16-x64\php.exe', ['artisan', 'tinker', '--execute', code], workingDirectory: r'D:\InvestApp\backend'));
+    expect(r!.exitCode, 0, reason: 'artisan failed: ${r.stdout}${r.stderr}');
+  }
+
+  testWidgets('business owner: sign up, confirm phone, claim, get approved, post, investor comments', (t) async {
+    tall(t);
+    SharedPreferences.setMockInitialValues({'baseUrl': base, 'lang': 'en'});
+    final s = AppState();
+    await t.runAsync(s.init);
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(value: s, child: const InvestorApp()));
+    await settle(t);
+
+    await tapText(t, 'New here? Create an account');
+    await tapText(t, 'Business owner');
+    await sees(t, 'Claim my business and post news and offers');
+    final phone = '0177${DateTime.now().millisecondsSinceEpoch % 10000000}'.padRight(11, '0').substring(0, 11);
+    await enter(t, 'Full name', 'Olive Owner');
+    await enter(t, 'Phone number', phone);
+    await enter(t, 'Password', 'secret12');
+    await tapButton(t, 'Create account', ms: 3500);
+    await sees(t, 'Confirm your phone');
+    await tapText(t, 'Fill it in');
+    await tapButton(t, 'Confirm', ms: 3500);
+    expect(s.signedIn, true);
+    expect(s.user?['role'], 'owner');
+
+    // the owner's home: no investor tabs, and nothing yet
+    await sees(t, 'You have no business yet');
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('My Investments')), findsNothing);
+    await tapText(t, 'Find and claim a business');
+    await sees(t, 'Rahman Traders');
+    await tapText(t, 'Rahman Traders');
+    await sees(t, 'Claim sent');
+    await sees(t, 'Waiting for admin approval');
+
+    // not approved yet: the business page has no "New post" button
+    await tapText(t, 'Rahman Traders');
+    await sees(t, 'You can post as soon as an admin approves');
+    expect(find.text('New post'), findsNothing);
+    await t.pageBack();
+    await settle(t);
+
+    // an admin approves the claim in the web panel (covered by PHPUnit); here we make the same change directly
+    await artisan(t, 'App\\Models\\Business::where("name","Rahman Traders")->update(["claim_status"=>"approved"]);');
+    await tapText(t, 'Rahman Traders');
+    await sees(t, 'Approved');
+    await tapText(t, 'New post');
+    await tapText(t, 'Offer');
+    await enter(t, 'Title', 'Eid special: 10% extra');
+    await enter(t, 'Details', 'Add capital before Friday and we add 10% to your profit share.');
+    await tapButton(t, 'Publish', ms: 2500);
+    await sees(t, 'Eid special: 10% extra');
+
+    // an investor sees it in the News tab and comments
+    await t.pumpWidget(const SizedBox()); // a new session: throw the owner's screens away, as signing out does
+    final karim = await signedIn(t, phone: '01711111111');
+    await tapNav(t, 'News');
+    await sees(t, 'Eid special: 10% extra');
+    await tapText(t, 'Offers');
+    await sees(t, 'Eid special: 10% extra');
+    expect(find.textContaining('New batch of 4,000 chicks'), findsNothing, reason: 'the offers filter hides news');
+    await tapText(t, 'Eid special: 10% extra');
+    await sees(t, 'No comments yet');
+    await t.enterText(find.widgetWithText(TextField, 'Write a comment'), 'Is this open to existing investors?');
+    await tap(t, find.byIcon(Icons.send), 'send comment', ms: 1800);
+    await sees(t, 'Is this open to existing investors?');
+    final feed = await t.runAsync(() => karim.api.get('/feed'));
+    expect((feed['data'] as List).any((p) => (p as Map)['title'] == 'Eid special: 10% extra'), true);
+
+    // the owner was told about the comment
+    final owner = AppState();
+    await t.runAsync(() async {
+      await owner.init();
+      await owner.login(phone, 'secret12');
+    });
+    final stats = await t.runAsync(() => owner.api.get('/my/businesses'));
+    expect((stats['data'] as List).first['comments_count'], 1);
+    final notes = await t.runAsync(() => owner.api.get('/notifications'));
+    expect((notes['data'] as List).any((n) => (n as Map)['type'] == 'post_comment'), true);
+  });
+
+  testWidgets('investor news feed: filters, seeded post, comment, delete own comment', (t) async {
+    await signedIn(t);
+    await tapNav(t, 'News');
+    await sees(t, 'Eid stock is in');
+    await tapText(t, 'My businesses'); // businesses Karim has money in: Shop A, and Green Valley through his group
+    await sees(t, 'Eid stock is in');
+    await sees(t, 'New batch of 4,000 chicks');
+    await tapText(t, 'Offers');
+    await sees(t, 'Eid stock is in');
+    expect(find.textContaining('New batch of 4,000 chicks'), findsNothing, reason: 'the offers filter hides news');
+    await tap(t, find.textContaining('Eid stock is in'), 'the Eid offer post');
+    await sees(t, 'Does the extra 5% apply');
+    await sees(t, 'Owner'); // the shop owner's reply is marked
+    await t.enterText(find.widgetWithText(TextField, 'Write a comment'), 'Thanks, I will top up.');
+    await tap(t, find.byIcon(Icons.send), 'send comment', ms: 1800);
+    await sees(t, 'Thanks, I will top up.');
+    // the delete icon appears on comments I may remove; the newest one is mine
+    await tap(t, find.byIcon(Icons.delete_outline).last, 'delete my comment');
+    await tapText(t, 'Delete');
+    await settle(t, ms: 1800);
+    expect(find.text('Thanks, I will top up.'), findsNothing);
+  });
+
+  testWidgets('forgot password: code, new password, old one stops working', (t) async {
+    tall(t);
+    SharedPreferences.setMockInitialValues({'baseUrl': base, 'lang': 'en'});
+    final setup = AppState();
+    final phone = '0155${DateTime.now().millisecondsSinceEpoch % 10000000}'.padRight(11, '0').substring(0, 11);
+    await t.runAsync(() async {
+      await setup.init();
+      final c = await setup.register('Reset Person', phone, 'oldpass1');
+      await setup.verifyOtp(phone, c['dev_code'] as String);
+      await setup.logout();
+    });
+    final s = AppState();
+    await t.runAsync(s.init);
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(value: s, child: const InvestorApp()));
+    await settle(t);
+    await tapText(t, 'Forgot password?');
+    await enter(t, 'Phone number', phone);
+    await tapButton(t, 'Send code', ms: 2500);
+    await sees(t, 'Testing mode');
+    await tapText(t, 'Fill it in');
+    await enter(t, 'New password', 'newpass1');
+    await tapButton(t, 'Reset password', ms: 3000);
+    await sees(t, 'Password changed');
+    await enter(t, 'Phone number', phone);
+    await enter(t, 'Password', 'oldpass1');
+    await tapButton(t, 'Log in');
+    await sees(t, 'incorrect');
+    await enter(t, 'Password', 'newpass1');
+    await tapButton(t, 'Log in', ms: 3500);
+    expect(s.signedIn, true);
+    await settle(t, ms: 3000); // let the dashboard finish loading before the test ends
   });
 }

@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenter;
 use App\Models\Business;
 use App\Models\BusinessDocument;
+use App\Models\BusinessPostComment;
 use App\Models\Investment;
 use App\Models\RiskScore;
+use App\Models\User;
 use App\Services\Notifier;
 use App\Services\RiskService;
 use Illuminate\Http\JsonResponse;
@@ -81,13 +83,32 @@ class BusinessController extends Controller
         return response()->json(['business' => Presenter::business($b->fresh(), true)], 201);
     }
 
+    /** The businesses I own or have asked to own, with a few numbers for each. */
+    public function mine(Request $request): JsonResponse
+    {
+        $businesses = Business::where('claimed_by', $request->user()->id)->where('claim_status', '!=', 'none')
+            ->withCount(['posts', 'approvedReviews'])->orderBy('name')->get();
+
+        return response()->json(['data' => $businesses->map(fn ($b) => Presenter::business($b) + [
+            'posts_count' => $b->posts_count,
+            'review_count' => $b->approved_reviews_count,
+            'comments_count' => BusinessPostComment::whereIn('business_post_id', $b->posts()->select('id'))->count(),
+            'investors_tracking' => Investment::where('business_id', $b->id)->distinct('user_id')->count('user_id'),
+        ])->values()]);
+    }
+
     public function claim(Request $request, Business $business): JsonResponse
     {
+        $user = $request->user();
         if ($business->claim_status === 'approved') {
             return response()->json(['message' => 'This profile is already claimed.'], 422);
         }
-        $business->update(['claimed_by' => $request->user()->id, 'claim_status' => 'pending']);
-        Notifier::audit($request->user(), 'business.claim_requested', $business);
+        if ($business->claim_status === 'pending' && $business->claimed_by !== $user->id) {
+            return response()->json(['message' => 'Another claim for this profile is being reviewed.'], 422);
+        }
+        $business->update(['claimed_by' => $user->id, 'claim_status' => 'pending']);
+        Notifier::audit($user, 'business.claim_requested', $business);
+        app(Notifier::class)->notifyMany(User::whereIn('role', ['admin', 'moderator'])->get(), 'claim_new', 'New business claim', "{$user->name} wants to manage {$business->name}.", ['business_id' => $business->id]);
 
         return response()->json(['message' => 'Claim submitted. An admin will review it.', 'business' => Presenter::business($business)]);
     }

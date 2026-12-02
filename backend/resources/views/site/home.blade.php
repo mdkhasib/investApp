@@ -55,6 +55,9 @@
           ['i-shield', 'A risk score you can read', 'Five weighted factors, from real payment history to documents, give a 0-100 score and a clear Low to Very High level.'],
           ['i-file', 'Reports in PDF and Excel', 'Filter by date, project, type or fiscal year (July-June) and export in one tap.'],
           ['i-lock', 'Private by design', 'Agreements and receipts live in private storage and open only through short-lived secure links.'],
+          ['i-bell', 'News and offers from businesses', 'Owners post updates and special offers. Investors read them in a live feed, comment, and get a notification when a business they invest in posts.'],
+          ['i-star', 'Accounts for business owners', 'Claim your business, get verified by our team, and manage your own news, offers and customer comments from the same app.'],
+          ['i-shield', 'Every phone number confirmed', 'Sign-up and password reset use a one-time code sent to your phone, so every account belongs to a real person.'],
         ];
       @endphp
       @foreach($features as $k => [$icon, $title, $text])

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\GroupLedgerController;
 use App\Http\Controllers\Api\InvestmentController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,10 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:10,1')->group(function () {
         Route::post('auth/register', [AuthController::class, 'register']);
         Route::post('auth/login', [AuthController::class, 'login']);
+        Route::post('auth/otp/verify', [AuthController::class, 'verifyOtp']);
+        Route::post('auth/otp/resend', [AuthController::class, 'resendOtp']);
+        Route::post('auth/password/forgot', [AuthController::class, 'forgotPassword']);
+        Route::post('auth/password/reset', [AuthController::class, 'resetPassword']);
     });
 
     Route::middleware('auth:sanctum')->group(function () {
@@ -35,12 +40,22 @@ Route::prefix('v1')->group(function () {
         Route::post('notifications/{notification}/read', [NotificationController::class, 'read']);
 
         // Business directory, reviews and risk ratings
+        Route::get('my/businesses', [BusinessController::class, 'mine']);
         Route::get('businesses', [BusinessController::class, 'index']);
         Route::post('businesses', [BusinessController::class, 'store']);
         Route::get('businesses/{business}', [BusinessController::class, 'show']);
         Route::post('businesses/{business}/claim', [BusinessController::class, 'claim']);
         Route::post('businesses/{business}/documents', [BusinessController::class, 'document']);
         Route::post('businesses/{business}/reviews', [ReviewController::class, 'store']);
+
+        // News and offers from business owners, with investor comments
+        Route::get('feed', [PostController::class, 'feed']);
+        Route::post('businesses/{business}/posts', [PostController::class, 'store']);
+        Route::get('posts/{post}', [PostController::class, 'show']);
+        Route::put('posts/{post}', [PostController::class, 'update']);
+        Route::delete('posts/{post}', [PostController::class, 'destroy']);
+        Route::post('posts/{post}/comments', [PostController::class, 'comment'])->middleware('throttle:30,1');
+        Route::delete('post-comments/{comment}', [PostController::class, 'destroyComment']);
         Route::get('my/reviews', [ReviewController::class, 'mine']);
         Route::post('reviews/{review}/info', [ReviewController::class, 'info']);
         Route::post('reviews/{review}/reply', [ReviewController::class, 'reply']);

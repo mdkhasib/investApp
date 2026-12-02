@@ -47,6 +47,7 @@
     <a href="{{ route('admin.reviews') }}" class="{{ str_starts_with($r,'admin.reviews')?'on':'' }}">Review queue</a>
     <a href="{{ route('admin.documents') }}" class="{{ str_starts_with($r,'admin.documents')?'on':'' }}">Documents</a>
     <a href="{{ route('admin.businesses') }}" class="{{ str_starts_with($r,'admin.businesses')?'on':'' }}">Businesses &amp; risk</a>
+    <a href="{{ route('admin.posts') }}" class="{{ str_starts_with($r,'admin.posts')?'on':'' }}">News &amp; offers</a>
     <a href="{{ route('admin.disputes') }}" class="{{ str_starts_with($r,'admin.disputes')?'on':'' }}">Disputes</a>
     <a href="{{ route('admin.messages') }}" class="{{ str_starts_with($r,'admin.messages')?'on':'' }}">Messages @php $unread = \App\Models\ContactMessage::whereNull('read_at')->count(); @endphp @if($unread)<span class="tag pending">{{ $unread }}</span>@endif</a>
     @if(auth()->user()->isAdmin())<a href="{{ route('admin.settings') }}" class="{{ str_starts_with($r,'admin.settings')?'on':'' }}">Settings</a>@endif

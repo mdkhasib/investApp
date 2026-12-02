@@ -55,5 +55,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('users', [AdminController::class, 'users'])->name('users');
         Route::post('users/{user}/role', [AdminController::class, 'setRole'])->name('users.role');
+        Route::post('users/{user}/verify-phone', [AdminController::class, 'verifyPhone'])->name('users.verify');
+
+        Route::get('posts', [AdminController::class, 'posts'])->name('posts');
+        Route::get('posts/{post}', [AdminController::class, 'post'])->name('posts.show');
+        Route::post('posts/{post}/status', [AdminController::class, 'setPostStatus'])->name('posts.status');
+        Route::post('posts/{post}/delete', [AdminController::class, 'deletePost'])->name('posts.delete');
+        Route::post('comments/{comment}/delete', [AdminController::class, 'deleteComment'])->name('comments.delete');
     });
 });

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Business;
 use App\Models\BusinessDocument;
+use App\Models\BusinessPost;
+use App\Models\BusinessPostComment;
 use App\Models\Dispute;
 use App\Models\GroupMember;
 use App\Models\Investment;
@@ -190,8 +192,10 @@ class AdminController extends Controller
             'recalculate' => ['nullable'],
         ]);
         $claim = $data['claim_status'];
+        $claimant = $business->claimed_by;
+        $wasClaim = $business->claim_status;
         $business->fill(collect($data)->except(['recalculate', 'claim_status'])->all());
-        $business->risk_override_level = $data['risk_override_level'] ?: null;
+        $business->risk_override_level = ($data['risk_override_level'] ?? null) ?: null;
         if ($claim === 'rejected' || $claim === 'none') {
             $business->claimed_by = null;
         }
@@ -199,6 +203,9 @@ class AdminController extends Controller
         $business->save();
         $this->risk->recalculate($business);
         Notifier::audit($request->user(), 'business.updated', $business, ['override' => $business->risk_override_level, 'recommendation' => $business->recommendation]);
+        if ($claimant && $wasClaim !== $claim && in_array($claim, ['approved', 'rejected'], true)) {
+            $this->notifier->notify($claimant, 'claim_'.$claim, $claim === 'approved' ? 'Business approved' : 'Business claim rejected', $claim === 'approved' ? "You can now post news and offers for {$business->name}." : "Your claim for {$business->name} was not approved.", ['business_id' => $business->id]);
+        }
 
         return back()->with('ok', 'Business updated and the risk score recalculated.');
     }
@@ -238,11 +245,61 @@ class AdminController extends Controller
     public function setRole(Request $request, User $user): RedirectResponse
     {
         abort_unless($request->user()->isAdmin(), 403, 'Only admins can change roles.');
-        $data = $request->validate(['role' => ['required', 'in:investor,moderator,admin']]);
+        $data = $request->validate(['role' => ['required', 'in:investor,owner,moderator,admin']]);
         abort_if($user->id === $request->user()->id, 422, 'You cannot change your own role.');
         $user->update($data);
         Notifier::audit($request->user(), 'user.role', $user, $data);
 
         return back()->with('ok', $user->name.' is now '.$data['role'].'.');
+    }
+
+    /** Confirms a phone number by hand, for people who never received their code. */
+    public function verifyPhone(Request $request, User $user): RedirectResponse
+    {
+        $user->forceFill(['phone_verified_at' => now()])->save();
+        Notifier::audit($request->user(), 'user.phone_verified', $user);
+
+        return back()->with('ok', $user->name.'\'s phone number is now confirmed.');
+    }
+
+    public function posts(Request $request): View
+    {
+        $status = $request->query('status', 'all');
+        $posts = BusinessPost::with(['business', 'author'])->withCount('comments')
+            ->when($status !== 'all', fn ($q) => $q->where('status', $status))->latest('id')->paginate(20)->withQueryString();
+
+        return view('admin.posts', compact('posts', 'status'));
+    }
+
+    public function post(BusinessPost $post): View
+    {
+        $post->load(['business', 'author', 'comments.user']);
+
+        return view('admin.post', compact('post'));
+    }
+
+    public function setPostStatus(Request $request, BusinessPost $post): RedirectResponse
+    {
+        $data = $request->validate(['status' => ['required', 'in:published,hidden']]);
+        $post->update($data);
+        Notifier::audit($request->user(), 'post.'.$data['status'], $post);
+
+        return back()->with('ok', 'Post '.($data['status'] === 'hidden' ? 'hidden from investors.' : 'is visible again.'));
+    }
+
+    public function deletePost(Request $request, BusinessPost $post): RedirectResponse
+    {
+        Notifier::audit($request->user(), 'post.deleted', $post, ['title' => $post->title]);
+        $post->delete();
+
+        return redirect()->route('admin.posts')->with('ok', 'Post deleted.');
+    }
+
+    public function deleteComment(Request $request, BusinessPostComment $comment): RedirectResponse
+    {
+        Notifier::audit($request->user(), 'comment.deleted', $comment);
+        $comment->delete();
+
+        return back()->with('ok', 'Comment deleted.');
     }
 }

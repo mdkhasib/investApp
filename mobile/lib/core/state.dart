@@ -60,10 +60,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String phone, String password) async => _accept(await api.post('/auth/login', {'phone': phone, 'password': password}));
+  bool get isOwnerAccount => user?['role'] == 'owner';
 
-  Future<void> register(String name, String phone, String password) async =>
-      _accept(await api.post('/auth/register', {'name': name, 'phone': phone, 'password': password, 'locale': lang}));
+  /// Signs in. Returns null when signed in, or the code challenge (`phone`, `resend_in`, maybe `dev_code`)
+  /// when the phone number still has to be confirmed.
+  Future<Map<String, dynamic>?> login(String phone, String password) async {
+    final r = await api.post('/auth/login', {'phone': phone, 'password': password});
+    if (r['needs_verification'] == true) return Map<String, dynamic>.from(r as Map);
+    await _accept(r);
+    return null;
+  }
+
+  /// Creates the account and returns the code challenge. [role] is `investor` or `owner`.
+  Future<Map<String, dynamic>> register(String name, String phone, String password, {String role = 'investor'}) async {
+    final r = await api.post('/auth/register', {'name': name, 'phone': phone, 'password': password, 'role': role, 'locale': lang});
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  /// Confirms the code and signs in.
+  Future<void> verifyOtp(String phone, String code) async => _accept(await api.post('/auth/otp/verify', {'phone': phone, 'code': code}));
+
+  Future<Map<String, dynamic>> resendOtp(String phone, String purpose) async =>
+      Map<String, dynamic>.from(await api.post('/auth/otp/resend', {'phone': phone, 'purpose': purpose}) as Map);
+
+  Future<Map<String, dynamic>> forgotPassword(String phone) async =>
+      Map<String, dynamic>.from(await api.post('/auth/password/forgot', {'phone': phone}) as Map);
+
+  Future<void> resetPassword(String phone, String code, String password) async =>
+      api.post('/auth/password/reset', {'phone': phone, 'code': code, 'password': password});
 
   Future<void> logout() async {
     try {

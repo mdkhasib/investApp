@@ -6,8 +6,11 @@ import '../core/l10n.dart';
 import '../core/state.dart';
 import '../core/widgets.dart';
 import 'businesses.dart';
+import 'feed.dart';
 import 'groups.dart';
 import 'investments.dart';
+import 'owner.dart';
+import 'reports.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -19,6 +22,8 @@ class NotificationsScreen extends StatelessWidget {
       page = n['type'] == 'group_invite' ? const InvitationsScreen() : GroupDetailScreen(id: (data['group_id'] as num).toInt());
     } else if (data['investment_id'] != null) {
       page = InvestmentDetailScreen(id: (data['investment_id'] as num).toInt());
+    } else if (data['post_id'] != null) {
+      page = PostDetailScreen(id: (data['post_id'] as num).toInt());
     } else if (data['business_id'] != null) {
       page = BusinessProfileScreen(id: (data['business_id'] as num).toInt());
     }
@@ -70,6 +75,8 @@ class NotificationsScreen extends StatelessWidget {
     if (type.startsWith('payment')) return Icons.event_available_outlined;
     if (type.startsWith('group')) return Icons.groups_outlined;
     if (type.startsWith('review') || type == 'business_warning') return Icons.rate_review_outlined;
+    if (type.startsWith('post')) return Icons.campaign_outlined;
+    if (type.startsWith('claim')) return Icons.verified_outlined;
     return Icons.notifications_none;
   }
 }
@@ -96,6 +103,8 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         Card(child: ListTile(leading: const Icon(Icons.notifications_none), title: Text(context.tr('notifications')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())))),
+        if (!s.isOwnerAccount) Card(child: ListTile(leading: const Icon(Icons.insert_chart_outlined), title: Text(context.tr('reports')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())))),
+        if (!s.isOwnerAccount) Card(child: ListTile(leading: const Icon(Icons.storefront_outlined), title: Text(context.tr('owner_title')), subtitle: Text(context.tr('acct_owner_hint')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerHomeScreen())))),
         Card(child: ListTile(leading: const Icon(Icons.mail_outline), title: Text(context.tr('invitations')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InvitationsScreen())))),
         Card(child: ListTile(leading: const Icon(Icons.rate_review_outlined), title: Text(context.tr('my_reviews')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyReviewsScreen())))),
         Card(

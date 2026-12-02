@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/fmt.dart';
 import '../core/l10n.dart';
 import '../core/widgets.dart';
+import 'feed.dart';
 import 'investments.dart';
+import 'owner.dart';
 
 /// Business search by name, phone, area or category with risk-level filters.
 /// In [pickMode] tapping a result returns it to the caller (used by Add Investment / Create Group).
@@ -182,9 +184,19 @@ class BusinessProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Loader(standalone: true,
-      load: () => apiOf(context).get('/businesses/$id'),
+      load: () async {
+        final api = apiOf(context);
+        final r = await api.get('/businesses/$id') as Map;
+        try {
+          r['updates'] = (await api.get('/feed', query: {'business_id': id}))['data'];
+        } catch (_) {
+          r['updates'] = [];
+        }
+        return r;
+      },
       builder: (context, d, reload) {
         final b = d['business'] as Map;
+        final updates = ((d['updates'] as List?) ?? const []).cast<Map>();
         final stats = d['stats'] as Map;
         final reviews = d['reviews'] as List;
         final factors = stats['risk_factors'] as Map?;
@@ -245,6 +257,15 @@ class BusinessProfileScreen extends StatelessWidget {
                       ]),
                     ),
               ],
+              if (updates.isNotEmpty) ...[
+                SectionTitle(context.tr('latest_updates')),
+                for (final p in updates.take(3)) PostCard(p, showBusiness: false, onChanged: reload),
+              ],
+              if (isOwner && b['claim_status'] == 'approved')
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonalIcon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OwnerBusinessScreen(id: id))).then((_) => reload()), icon: const Icon(Icons.campaign_outlined), label: Text(context.tr('post_new'))),
+                ),
               SectionTitle(context.tr('reviews')),
               if (reviews.isEmpty) EmptyState(context.tr('no_reviews'), icon: Icons.rate_review_outlined),
               for (final r in reviews) _ReviewCard(r as Map, isOwner: isOwner, reload: reload),
